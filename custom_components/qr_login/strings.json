@@ -31,7 +31,11 @@
             "description": "Approval channels available on the login page.",
             "data": {
               "enabled_channels": "Enabled channels",
-              "default_channel": "Default approval channel"
+              "default_channel": "Default approval channel",
+              "local_network_only": "Only allow requests from the local network"
+            },
+            "data_description": {
+              "local_network_only": "Recommended. Refuses login requests coming from public IP addresses (check trusted_proxies if you use a reverse proxy)."
             }
           },
           "recaptcha": {
@@ -41,6 +45,9 @@
               "recaptcha_site_key": "reCAPTCHA site key",
               "recaptcha_secret_key": "reCAPTCHA secret key",
               "recaptcha_threshold": "reCAPTCHA threshold"
+            },
+            "data_description": {
+              "recaptcha_threshold": "Minimum score to accept (at least 0.3)."
             }
           },
           "rate_limiting": {
@@ -106,6 +113,12 @@
       "options": {
         "qr": "QR code",
         "notify": "Push notification"
+      }
+    },
+    "mapping_action": {
+      "options": {
+        "__done__": "Finish and save",
+        "__add_mapping__": "+ Add mapping"
       }
     }
   }

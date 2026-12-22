@@ -3,9 +3,11 @@
 from homeassistant.components.switch import SwitchEntity
 from homeassistant.config_entries import ConfigEntry
 from homeassistant.core import HomeAssistant
+from homeassistant.exceptions import Unauthorized
 from homeassistant.helpers.entity_platform import AddEntitiesCallback
 from homeassistant.helpers.restore_state import RestoreEntity
 
+from .approval import discard_all_sessions
 from .const import DOMAIN
 
 
@@ -35,18 +37,23 @@ class QRLoginEnabledSwitch(SwitchEntity, RestoreEntity):
         """Initialize the switch."""
         self.hass = hass
         self._data = data
-        self._attr_is_on = data.config.get("enabled", True)
+        self._attr_is_on = True
 
     async def async_added_to_hass(self) -> None:
-        """Restore last known state on HA restart."""
+        """Restore last known state on HA restart, then open the service."""
         await super().async_added_to_hass()
         last_state = await self.async_get_last_state()
-        if last_state is not None:
+        if last_state is not None and last_state.state in ("on", "off"):
             self._attr_is_on = last_state.state == "on"
-            self._data.config["enabled"] = self._attr_is_on
+        self._data.config["enabled"] = self._attr_is_on
 
     async def async_turn_on(self, **kwargs) -> None:
-        """Turn the switch on."""
+        """Turn the switch on: re-opening a login path takes an admin."""
+        context = self._context
+        if context is not None and context.user_id:
+            user = await self.hass.auth.async_get_user(context.user_id)
+            if user is None or not user.is_admin:
+                raise Unauthorized(context=context)
         self._attr_is_on = True
         self._data.config["enabled"] = True
         self.async_write_ha_state()
@@ -55,5 +62,5 @@ class QRLoginEnabledSwitch(SwitchEntity, RestoreEntity):
         """Turn the switch off and drop any request still in flight."""
         self._attr_is_on = False
         self._data.config["enabled"] = False
-        self._data.sessions.clear()
+        discard_all_sessions(self.hass, self._data)
         self.async_write_ha_state()

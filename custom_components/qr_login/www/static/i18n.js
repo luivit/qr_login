@@ -36,6 +36,12 @@ window.QRLoginI18n = (function () {
       "error.admin_required":
         "This request is for another account: only an administrator can approve it.",
       "error.server": "Server error ({status}).",
+      "error.wrong_match_code":
+        "Wrong verification code: the request has been rejected for safety.",
+      "error.local_network_only":
+        "QR Login only accepts requests from the local network.",
+      "error.local_only_user":
+        "This account can only sign in from the local network.",
 
       "start.title": "QR Login - Home Assistant",
       "start.heading": "QR Login",
@@ -56,6 +62,8 @@ window.QRLoginI18n = (function () {
       "start.denied": "Request rejected",
       "start.expired": "Session expired, please try again",
       "start.approved": "Access approved! Redirecting...",
+      "start.match_label": "Verification code",
+      "start.match_hint": "Pick this number on the approving device.",
 
       "approve.title": "Approve access - Home Assistant",
       "approve.heading": "Approve access",
@@ -86,6 +94,9 @@ window.QRLoginI18n = (function () {
         "Could not get credentials from the Companion App. Reopen the request from the app or sign in from a browser.",
       "approve.approved_for": "Access approved for ",
       "approve.rejected": "Request rejected",
+      "approve.match_title": "Pick the number shown on the requesting screen",
+      "approve.phishing_warning":
+        "Approve only if you started this request yourself and the requesting screen is in front of you. Never approve a link or QR code someone sent you: approving signs them in, without a password or OTP.",
 
       "sessions.title": "QR Login sessions",
       "sessions.heading": "QR Login sessions",
@@ -154,6 +165,12 @@ window.QRLoginI18n = (function () {
       "error.admin_required":
         "Questa richiesta riguarda un altro account: solo un amministratore può approvarla.",
       "error.server": "Errore del server ({status}).",
+      "error.wrong_match_code":
+        "Codice di verifica errato: per sicurezza la richiesta è stata rifiutata.",
+      "error.local_network_only":
+        "QR Login accetta solo richieste dalla rete locale.",
+      "error.local_only_user":
+        "Questo account può accedere solo dalla rete locale.",
 
       "start.title": "QR Login - Home Assistant",
       "start.heading": "QR Login",
@@ -174,6 +191,8 @@ window.QRLoginI18n = (function () {
       "start.denied": "Richiesta rifiutata",
       "start.expired": "Sessione scaduta, riprova",
       "start.approved": "Accesso approvato! Reindirizzamento...",
+      "start.match_label": "Codice di verifica",
+      "start.match_hint": "Scegli questo numero sul dispositivo che approva.",
 
       "approve.title": "Approva accesso - Home Assistant",
       "approve.heading": "Approva accesso",
@@ -206,6 +225,9 @@ window.QRLoginI18n = (function () {
         "Impossibile ottenere le credenziali dall'app Companion. Riapri la richiesta dall'app o accedi da un browser.",
       "approve.approved_for": "Accesso approvato per ",
       "approve.rejected": "Richiesta rifiutata",
+      "approve.match_title": "Scegli il numero mostrato sullo schermo che chiede l'accesso",
+      "approve.phishing_warning":
+        "Approva solo se hai avviato tu la richiesta e hai davanti lo schermo che la chiede. Non approvare mai un link o un QR code che ti ha mandato qualcuno: approvando lo fai entrare, senza password né OTP.",
 
       "sessions.title": "Sessioni QR Login",
       "sessions.heading": "Sessioni QR Login",

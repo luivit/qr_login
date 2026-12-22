@@ -24,6 +24,7 @@ from .const import (
     CONF_CHANNEL,
     CONF_DEFAULT_CHANNEL,
     CONF_ENABLED_CHANNELS,
+    CONF_LOCAL_NETWORK_ONLY,
     CONF_NOTIFICATION_COOLDOWN,
     CONF_NOTIFY_TARGET,
     CONF_RATE_LIMIT_GLOBAL,
@@ -38,6 +39,7 @@ from .const import (
     CONF_USER_MAPPINGS,
     DEFAULT_CHANNEL,
     DEFAULT_ENABLED_CHANNELS,
+    DEFAULT_LOCAL_NETWORK_ONLY,
     DEFAULT_NOTIFICATION_COOLDOWN,
     DEFAULT_RATE_LIMIT_GLOBAL,
     DEFAULT_RATE_LIMIT_GLOBAL_WINDOW,
@@ -47,6 +49,7 @@ from .const import (
     DEFAULT_SESSION_TIMEOUT,
     DOMAIN,
     DONE_ACTION,
+    MIN_RECAPTCHA_THRESHOLD,
     VALID_CHANNELS,
 )
 
@@ -185,6 +188,13 @@ class QRLoginOptionsFlow(config_entries.OptionsFlow):
                                     translation_key="channel",
                                 )
                             ),
+                            vol.Optional(
+                                CONF_LOCAL_NETWORK_ONLY,
+                                default=options.get(
+                                    CONF_LOCAL_NETWORK_ONLY,
+                                    DEFAULT_LOCAL_NETWORK_ONLY,
+                                ),
+                            ): BooleanSelector(),
                         }
                     ),
                     {"collapsed": False},
@@ -214,13 +224,16 @@ class QRLoginOptionsFlow(config_entries.OptionsFlow):
                             ),
                             vol.Optional(
                                 CONF_RECAPTCHA_THRESHOLD,
-                                default=options.get(
-                                    CONF_RECAPTCHA_THRESHOLD,
-                                    DEFAULT_RECAPTCHA_THRESHOLD,
+                                default=max(
+                                    options.get(
+                                        CONF_RECAPTCHA_THRESHOLD,
+                                        DEFAULT_RECAPTCHA_THRESHOLD,
+                                    ),
+                                    MIN_RECAPTCHA_THRESHOLD,
                                 ),
                             ): NumberSelector(
                                 NumberSelectorConfig(
-                                    min=0.0,
+                                    min=MIN_RECAPTCHA_THRESHOLD,
                                     max=1.0,
                                     step=0.05,
                                     mode=NumberSelectorMode.SLIDER,
@@ -325,8 +338,10 @@ class QRLoginOptionsFlow(config_entries.OptionsFlow):
 
         mapping_options = await self._mapping_options()
         options = [
-            {"value": DONE_ACTION, "label": "Termina e salva"},
-            {"value": ADD_MAPPING_SENTINEL, "label": "＋ Aggiungi nuovo mapping"},
+            # Labels come from the "mapping_action" translations; these are
+            # only the fallback.
+            {"value": DONE_ACTION, "label": "Finish and save"},
+            {"value": ADD_MAPPING_SENTINEL, "label": "+ Add mapping"},
             *mapping_options,
         ]
 
@@ -338,6 +353,7 @@ class QRLoginOptionsFlow(config_entries.OptionsFlow):
                         SelectSelectorConfig(
                             options=options,
                             mode=SelectSelectorMode.DROPDOWN,
+                            translation_key="mapping_action",
                         )
                     ),
                 }
@@ -486,7 +502,7 @@ class QRLoginOptionsFlow(config_entries.OptionsFlow):
             target_options.append(
                 {
                     "value": default_target,
-                    "label": f"{default_target} (utente non trovato)",
+                    "label": f"⚠ {default_target}",
                 }
             )
 

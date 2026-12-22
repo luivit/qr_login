@@ -31,7 +31,11 @@
             "description": "Canali di approvazione disponibili nella pagina di login.",
             "data": {
               "enabled_channels": "Canali abilitati",
-              "default_channel": "Canale di approvazione predefinito"
+              "default_channel": "Canale di approvazione predefinito",
+              "local_network_only": "Consenti solo richieste dalla rete locale"
+            },
+            "data_description": {
+              "local_network_only": "Consigliato. Rifiuta le richieste di accesso da indirizzi IP pubblici (con un reverse proxy verifica trusted_proxies)."
             }
           },
           "recaptcha": {
@@ -41,6 +45,9 @@
               "recaptcha_site_key": "Chiave del sito reCAPTCHA",
               "recaptcha_secret_key": "Chiave segreta reCAPTCHA",
               "recaptcha_threshold": "Soglia reCAPTCHA"
+            },
+            "data_description": {
+              "recaptcha_threshold": "Punteggio minimo accettato (almeno 0,3)."
             }
           },
           "rate_limiting": {
@@ -106,6 +113,12 @@
       "options": {
         "qr": "QR code",
         "notify": "Notifica push"
+      }
+    },
+    "mapping_action": {
+      "options": {
+        "__done__": "Termina e salva",
+        "__add_mapping__": "+ Aggiungi mapping"
       }
     }
   }

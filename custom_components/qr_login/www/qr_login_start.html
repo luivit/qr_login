@@ -279,6 +279,32 @@
       margin-top: 8px;
     }
 
+    .match-box {
+      display: none;
+      margin-top: 20px;
+      padding: 12px;
+      border: 2px dashed var(--primary-color);
+      border-radius: 8px;
+    }
+
+    .match-label {
+      font-size: 13px;
+      color: var(--secondary-text-color);
+    }
+
+    .match-code {
+      font-size: 40px;
+      font-weight: 700;
+      letter-spacing: 6px;
+      color: var(--primary-color);
+      margin: 4px 0;
+    }
+
+    .match-hint {
+      font-size: 12px;
+      color: var(--secondary-text-color);
+    }
+
     .recaptcha-badge a {
       color: var(--primary-color);
       text-decoration: none;
@@ -323,6 +349,12 @@
       <p class="waiting-text" id="waitingText" style="display: none;" data-i18n="start.waiting">Waiting for approval...</p>
     </div>
 
+    <div class="match-box" id="matchBox">
+      <div class="match-label" data-i18n="start.match_label">Verification code</div>
+      <div class="match-code" id="matchCode"></div>
+      <div class="match-hint" data-i18n="start.match_hint">Pick this number on the approving device.</div>
+    </div>
+
     <div id="errorContainer"></div>
     <div id="successContainer"></div>
   </div>
@@ -344,6 +376,7 @@
     const CHANNELS = ['qr', 'notify'];
 
     let currentSessionId = null;
+    let currentPollSecret = null;
     let statusPollInterval = null;
     let currentChannel = 'qr';
     let recaptchaSiteKey = null;
@@ -377,7 +410,8 @@
         }
         const script = document.createElement('script');
         script.id = 'recaptcha-script';
-        script.src = `https://www.google.com/recaptcha/api.js?render=${siteKey}`;
+        script.src = 'https://www.google.com/recaptcha/api.js?render=' +
+          encodeURIComponent(siteKey);
         script.onload = resolve;
         script.onerror = () => {
           console.error(
@@ -512,8 +546,7 @@
           return;
         }
 
-        currentSessionId = data.session_id;
-        startPolling();
+        setSession(data);
         generateQR();
       } catch (err) {
         showError(t('error.connection'));
@@ -562,12 +595,26 @@
           return;
         }
 
-        currentSessionId = data.session_id;
-        startPolling();
+        setSession(data);
       } catch (err) {
         showError(t('error.connection'));
         resetNotifyUI();
       }
+    }
+
+    function setSession(data) {
+      currentSessionId = data.session_id;
+      // Kept in memory only: it is what entitles this browser, and nobody
+      // who merely sees the QR code, to collect the tokens.
+      currentPollSecret = data.poll_secret;
+      const box = document.getElementById('matchBox');
+      document.getElementById('matchCode').textContent = data.match_code || '';
+      box.style.display = data.match_code ? 'block' : 'none';
+      startPolling();
+    }
+
+    function hideMatchCode() {
+      document.getElementById('matchBox').style.display = 'none';
     }
 
     function resetNotifyUI() {
@@ -610,6 +657,7 @@
     }
 
     function resetChannelUI() {
+      hideMatchCode();
       if (currentChannel === 'notify') {
         resetNotifyUI();
       }
@@ -626,7 +674,14 @@
         }
 
         try {
-          const resp = await fetch(`${API_BASE}/status?session_id=${currentSessionId}`);
+          const resp = await fetch(`${API_BASE}/status`, {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({
+              session_id: currentSessionId,
+              poll_secret: currentPollSecret
+            })
+          });
           if (!resp.ok) {
             stopPolling();
             resetChannelUI();

@@ -23,15 +23,17 @@ offered the app or a normal login instead of a dead end.
 
 **Push notification** — you type the username you are requesting access for. If
 it matches a configured mapping, an actionable notification goes to the
-approving device with **Approve** / **Reject** buttons. Nothing else to open.
+approving device with two numbers and a **Reject** button: tap the number the
+requesting screen shows. Nothing else to open.
 
 Either way the approver sees the requesting IP and user agent, and which
-account the token will be issued for, before confirming. The waiting browser
+account the token will be issued for, and has to pick the verification code
+shown on the requesting screen before confirming. The waiting browser
 then picks up the result and is signed in.
 
 ## Installation
 
-Requires Home Assistant 2024.6 or newer.
+Requires Home Assistant 2024.8 or newer.
 
 ### HACS
 
@@ -69,28 +71,65 @@ recently resolved requests and how they ended.
 
 ## Security
 
+> **Read this first.** A token issued by QR Login is a full Home Assistant
+> session that **skips the password and any MFA/OTP**. Whoever approves a
+> request lets the requesting browser in. Approve only requests you started
+> yourself, with the requesting screen in front of you; never approve a link
+> or QR code someone sent you.
+
+- **Number matching.** The requesting browser shows a two-digit verification
+  code. The approver must pick it among decoys, on the approval page or among
+  the notification buttons; a wrong pick rejects the request. A blind tap on
+  an unsolicited request does not sign anyone in.
+- **Token pickup is bound to the requesting browser.** `/start` returns a
+  private poll secret that never appears in the QR code, the approval URL or
+  the notification. Knowing the session id (for example by photographing the
+  QR code) is not enough to collect the token.
+- **Push approvals are bound to the notified device.** Notification actions
+  carry a random nonce that only the notified device receives, and the event
+  must come from the Companion App of the user who owns that mobile_app
+  registration. Events fired by other users, automations or scripts are
+  ignored.
+- **Who may approve.** An unmapped request is always issued for the
+  approver's own account. A mapped request may be approved by an
+  administrator, by the mapped account itself or by the owner of the mapped
+  device; nobody else can even see its details.
+- **No double approvals.** A session is claimed synchronously before the
+  token is created; a token minted for a request that was meanwhile
+  cancelled, expired or switched off is revoked immediately.
+- **Uncollected tokens are revoked** when a request expires, is cancelled,
+  the integration is unloaded or the kill switch is turned off.
+- **Account restrictions are honoured.** Inactive and system accounts are
+  never issued tokens; `local_only` accounts only for requests from the local
+  network.
+- **Local network only** (option, recommended): refuse login requests coming
+  from public IP addresses.
 - Session ids are `secrets.token_urlsafe(24)`, single use, and expire after
   120 seconds by default.
-- Issuing a token for an account other than the approver's own requires
-  administrator rights.
-- The response to a login request is identical whether or not the username
-  exists, so it cannot be used to enumerate accounts.
-- Per-IP and global rate limiting on the public endpoint, plus an optional
-  server-side reCAPTCHA v3 check.
+- The response to a login request is identical, and returned just as fast,
+  whether or not the username is mapped.
+- Per-IP rate limiting (IPv6 grouped by /64) and a global limit that only
+  counts requests that passed reCAPTCHA, plus an optional server-side
+  reCAPTCHA v3 check (action and hostname verified, minimum score 0.3,
+  fails closed).
+- A mapping only uses a channel the administrator has enabled.
 - `switch.qr_login_enabled` disables everything instantly, including requests
-  already in flight.
-- The pages load no third-party script and no remote fonts, so they work on an
-  instance with no outbound internet access.
+  already in flight. Only an administrator can turn it back on; after a
+  restart the feature stays closed until its last state is restored.
+- The pages load no third-party script except Google reCAPTCHA, and only when
+  it is configured. They are served with a restrictive Content Security
+  Policy, `no-referrer` and `nosniff`.
 - Issued tokens are ordinary Home Assistant refresh tokens: they show up under
   active sessions and can be revoked from the native UI.
 
 Behind a reverse proxy, set `use_x_forwarded_for` and `trusted_proxies` in
-`http:` so per-IP rate limiting sees the real client address.
+`http:` so rate limiting and the local network check see the real client
+address. Without it every request appears to come from the proxy.
 
 ## Languages
 
 English is the base language, with Italian included. Config flow strings live
-in `strings.json` and `translations/`, page strings in
+in `strings.json` and `translations/` (`en.json` is a copy of `strings.json`), page strings in
 `www/static/i18n.js`, and the push notification wording in
 `notify_channel.py`.
 

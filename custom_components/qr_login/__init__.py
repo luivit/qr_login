@@ -13,6 +13,7 @@ from homeassistant.helpers.event import async_track_time_interval
 from .const import (
     CONF_DEFAULT_CHANNEL,
     CONF_ENABLED_CHANNELS,
+    CONF_LOCAL_NETWORK_ONLY,
     CONF_NOTIFICATION_COOLDOWN,
     CONF_RATE_LIMIT_GLOBAL,
     CONF_RATE_LIMIT_GLOBAL_WINDOW,
@@ -25,6 +26,7 @@ from .const import (
     CONF_USER_MAPPINGS,
     DEFAULT_CHANNEL,
     DEFAULT_ENABLED_CHANNELS,
+    DEFAULT_LOCAL_NETWORK_ONLY,
     DEFAULT_NOTIFICATION_COOLDOWN,
     DEFAULT_RATE_LIMIT_GLOBAL,
     DEFAULT_RATE_LIMIT_GLOBAL_WINDOW,
@@ -34,9 +36,10 @@ from .const import (
     DEFAULT_SESSION_TIMEOUT,
     DOMAIN,
 )
+from .approval import discard_all_sessions, discard_session
 from .notify_channel import async_setup_notification_listener
 from .rate_limit import RateLimiter
-from .session import QRLoginSession, new_history, record_outcome
+from .session import QRLoginSession, new_history
 from .switch import QRLoginEnabledSwitch
 from .views import (
     QRLoginApprovePageView,
@@ -65,9 +68,13 @@ class QrLoginData:
     history: deque = field(default_factory=new_history)
 
 
-def _config_from_options(options: dict[str, Any]) -> dict[str, Any]:
+def _config_from_options(
+    options: dict[str, Any], enabled: bool = False
+) -> dict[str, Any]:
+    # Starts disabled: the kill switch enables it once its last state has
+    # been restored, so a switched-off instance is never briefly open.
     return {
-        "enabled": True,
+        "enabled": enabled,
         CONF_DEFAULT_CHANNEL: options.get(CONF_DEFAULT_CHANNEL, DEFAULT_CHANNEL),
         CONF_ENABLED_CHANNELS: options.get(
             CONF_ENABLED_CHANNELS, DEFAULT_ENABLED_CHANNELS
@@ -94,6 +101,9 @@ def _config_from_options(options: dict[str, Any]) -> dict[str, Any]:
             CONF_SESSION_TIMEOUT, DEFAULT_SESSION_TIMEOUT
         ),
         CONF_USER_MAPPINGS: options.get(CONF_USER_MAPPINGS, {}),
+        CONF_LOCAL_NETWORK_ONLY: options.get(
+            CONF_LOCAL_NETWORK_ONLY, DEFAULT_LOCAL_NETWORK_ONLY
+        ),
     }
 
 
@@ -153,8 +163,7 @@ async def async_setup_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
             for sid, session in data.sessions.items()
             if session.is_expired()
         ]:
-            record_outcome(data, data.sessions[session_id], "expired")
-            del data.sessions[session_id]
+            discard_session(hass, data, session_id, "expired")
 
     unsub_cleanup = async_track_time_interval(
         hass, _cleanup_sessions, timedelta(seconds=60)
@@ -172,10 +181,9 @@ async def async_update_options(hass: HomeAssistant, entry: ConfigEntry) -> None:
     data = hass.data.get(DOMAIN)
     if data is None:
         return
-    data.config = _config_from_options(entry.options)
+    enabled = bool(data.kill_switch.is_on) if data.kill_switch is not None else False
+    data.config = _config_from_options(entry.options, enabled)
     data.rate_limiter = _make_rate_limiter(data.config)
-    if data.kill_switch is not None:
-        data.config["enabled"] = data.kill_switch.is_on
 
 
 async def async_unload_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
@@ -184,5 +192,8 @@ async def async_unload_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
     )
     if unload_ok:
         frontend.async_remove_panel(hass, _PANEL_URL_PATH, warn_if_unknown=False)
-        hass.data.pop(DOMAIN, None)
+        data = hass.data.pop(DOMAIN, None)
+        if data is not None:
+            data.config["enabled"] = False
+            discard_all_sessions(hass, data)
     return unload_ok
